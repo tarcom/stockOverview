@@ -102,6 +102,15 @@ sammenligne på base-100-grafer, og åbne teknisk analyse (SMA/RSI/MACD/volumen)
    gyldige symboler (~110 min, Yahoo-rate-limit). `INGEST_FORCE=1` ignorerer resume-skip så
    ALLE opdateres.
 2. **`precompute.php`** (~50 min) — genberegner screener-tabel + dedup + facet-cache.
+3. **Push til simply** (`screener/bin/push_to_simply.sh`) — den live screener på
+   `screener.ans-consulting.dk`. Kun **de seneste 10 dages** kurser sendes; efter et langt hul
+   i data har den fjerne base derfor stadig et hul i råkurserne, selvom selve screener-tabellen
+   bygges helt om.
+4. **Oprydning** (`screener/bin/prune_fundamentals.php`) — sætter `raw_json` til NULL på
+   fundamentals-snapshots ældre end 7 dage (se *Datapersistens*).
+
+**`daily_update.sh` har ingen flock** — en manuel kørsel kan støde sammen med cron kl. 04:00,
+så tjek ETA'en i `logs/daily_update.log` først.
 
 Logger til `logs/daily_update.log`. Tunge fuld-backfills er IKKE en del af cron — kør manuelt
 med `INGEST_BACKFILL_ALL=1`. (Ligger i crontab ved siden af CarCrawler 20:00 + stocks 22:30.)
@@ -221,7 +230,13 @@ opretter dem selv (`CREATE TABLE IF NOT EXISTS`); alt bruger `ON DUPLICATE KEY U
 
 `fundamentals` er bred + rå JSON: de vigtigste felter som søgbare kolonner
 (`WHERE trailing_pe < 15 AND return_on_equity > 0.15`), plus hele quoteSummary-svaret i
-`raw_json` så intet går tabt og flere felter kan udtrækkes senere uden re-scrape.
+`raw_json`. **Men kun de seneste 7 dages `raw_json` gemmes** (trin 4 i `daily_update.sh`):
+nøgletallene bevares for alle dage, det rå svar kun til fejlsøgning. Indført 2026-09-23, fordi
+`raw_json` (ca. 7-15 KB pr. række, og intet læser det) fik basen til at vokse 1,2 GB i døgnet,
+og HTPC's 256 GB-disk ville være fuld i december. Tabellen gik fra 65 til 9 GB; den blev
+genopbygget med `ALTER TABLE … FORCE`, fordi InnoDB ikke selv giver plads tilbage. Al historik
+fra 2026-06-04 er intakt, og væksten er nu ca. 50-60 MB i døgnet. (Yogaen kan kun tage en
+M.2 2280 NVMe-disk, ingen 2,5"-bås, så en større disk er ikke en nem udvej.)
 
 **Credentials:** `config/db.properties` (gitignored — se `config/db.properties.example`),
 samme bruger/password som `stocks`-projektet. Override via env
