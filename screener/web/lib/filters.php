@@ -311,6 +311,39 @@ function base100(array $pts): array {
 }
 
 /**
+ * Kursserier for en række aktier fra cutoff. På webhotellet (cfg 'compact_hist') læses den lille
+ * historik i hist-tabellen (daglig 200 dage, ugentlig 3 år, månedlig derefter), lokalt prices.
+ * Returnerer [symbol => [[dato, kurs] eller [dato, kurs, volumen], ...]] i datoorden.
+ */
+function hist_series(array $symbols, string $cutoff, bool $volume): array {
+    $by = [];
+    if (!$symbols) return $by;
+    $ph = implode(',', array_fill(0, count($symbols), '?'));
+    if (!empty(cfg()['compact_hist'])) {
+        $st = db()->prepare("SELECT symbol, serie FROM " . t('hist') . " WHERE symbol IN ($ph)");
+        $st->execute(array_values($symbols));
+        foreach ($st as $r) {
+            $serie = json_decode((string) @gzuncompress($r['serie']), true) ?: [];
+            foreach ($serie as $x) {
+                if ($x[0] < $cutoff || $x[1] === null) continue;
+                $by[$r['symbol']][] = $volume ? [$x[0], (float) $x[1], $x[2] !== null ? (int) $x[2] : null]
+                                              : [$x[0], (float) $x[1]];
+            }
+        }
+        return $by;
+    }
+    $st = db()->prepare("SELECT symbol, price_date, COALESCE(adj_close, close) p, volume FROM " . t('prices') . "
+        WHERE symbol IN ($ph) AND price_date >= ? AND COALESCE(adj_close, close) IS NOT NULL
+        ORDER BY symbol, price_date");
+    $st->execute(array_merge(array_values($symbols), [$cutoff]));
+    foreach ($st as $r) {
+        $by[$r['symbol']][] = $volume ? [$r['price_date'], (float) $r['p'], $r['volume'] !== null ? (int) $r['volume'] : null]
+                                      : [$r['price_date'], (float) $r['p']];
+    }
+    return $by;
+}
+
+/**
  * Base-100 tidsserier for de viste aktier + et benchmark-indeks, over et tidsvindue.
  * Læser rå dagshistorik (kun for de få viste symboler) og downsampler til ~220 punkter.
  */
@@ -325,13 +358,7 @@ function flt_chart(array $symbols, string $window, string $bench, ?int $days = n
     $out = ['window' => $window, 'days' => $cutDays, 'series' => [], 'bench' => null];
 
     if ($symbols) {
-        $ph = implode(',', array_fill(0, count($symbols), '?'));
-        $st = db()->prepare("SELECT symbol, price_date, COALESCE(adj_close, close) p FROM " . t('prices') . "
-            WHERE symbol IN ($ph) AND price_date >= ? AND COALESCE(adj_close, close) IS NOT NULL
-            ORDER BY symbol, price_date");
-        $st->execute(array_merge($symbols, [$cutoff]));
-        $by = [];
-        foreach ($st as $r) $by[$r['symbol']][] = [$r['price_date'], (float)$r['p']];
+        $by = hist_series($symbols, $cutoff, false);
         // bevar inputrækkefølge (sorteret som resultaterne)
         foreach ($symbols as $s) {
             if (empty($by[$s])) continue;
@@ -359,11 +386,7 @@ function flt_stock(string $symbol, string $window, ?int $days = null): array {
     $window = ($window === 'max' || in_array($window, flt_windows(), true)) ? $window : '3y';
     $cutDays = ($days !== null && $days > 0) ? min($days, 36500) : win_days($window);
     $cutoff = (new DateTime('-' . $cutDays . ' days'))->format('Y-m-d');
-    $st = db()->prepare("SELECT price_date, COALESCE(adj_close, close) p, volume FROM " . t('prices') . "
-        WHERE symbol = ? AND price_date >= ? AND COALESCE(adj_close, close) IS NOT NULL ORDER BY price_date");
-    $st->execute([$symbol, $cutoff]);
-    $pts = [];
-    foreach ($st as $r) $pts[] = [$r['price_date'], (float)$r['p'], $r['volume'] !== null ? (int)$r['volume'] : null];
+    $pts = hist_series([$symbol], $cutoff, true)[$symbol] ?? [];
 
     $meta = db()->prepare("SELECT name, currency, sector, country, exchange, employees, website, business_summary
         FROM " . t('securities') . " WHERE symbol = ?");

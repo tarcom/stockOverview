@@ -25,7 +25,7 @@ function stat_headline(): array {
     // Rå univers (fra ingesten). prices har 100M+ rækker → COUNT(*) ville fuldscanne
     // (30s+). Brug InnoDB's øjeblikkelige rækkeestimat fra information_schema i stedet.
     $sec = (int)$pdo->query("SELECT COUNT(*) FROM " . t('securities'))->fetchColumn();
-    $px  = approx_rows(t('prices'));
+    $px  = approx_rows(t(!empty(cfg()['compact_hist']) ? 'hist' : 'prices'));
     return array_merge($s, ['securities' => $sec, 'price_rows' => $px]);
 }
 

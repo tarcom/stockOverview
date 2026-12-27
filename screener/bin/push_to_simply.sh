@@ -5,8 +5,9 @@
 # mysqldump | mysql direkte — hurtigere/enklere end HTTP-push'en til one.com.
 #
 #   - Små tabeller: full replace (drop+create+insert), de er små.
-#   - Priser: KUN de seneste 10 dage (REPLACE INTO = idempotent; dækker ingestens
-#     overlap). Den fulde 24 GB-backfill er en engangs-ting, IKKE en del af cron.
+#   - Kurser: kun den lille historik (stockOverview_hist, ca. 30 MB), ikke prices.
+#   - MariaDB 11.8 (HTPC) sorterer med utf8mb4_uca1400_ai_ci, som MySQL 8.4 (simply) ikke kender:
+#     oversættes til utf8mb4_unicode_ci undervejs.
 #   - userdata EKSKLUDERES bevidst: den holder live-brugernes gemte screens/favoritter
 #     på simply og må ikke overskrives af HTPC's lokale (tomme) kopi.
 #
@@ -25,19 +26,17 @@ read LH LU LP LN < <(php -r '$c=require "'"$DIR"'/config/config.php";$d=$c["db"]
 SRCCNF=$(mktemp); umask 077
 printf '[client]\nhost=%s\nuser=%s\npassword=%s\n' "$LH" "$LU" "$LP" > "$SRCCNF"
 
-FULL="stockOverview_screener stockOverview_securities stockOverview_indexes stockOverview_fx stockOverview_ingest_log stockOverview_runs stockOverview_cache"
+FULL="stockOverview_screener stockOverview_securities stockOverview_indexes stockOverview_fx stockOverview_ingest_log stockOverview_runs stockOverview_cache stockOverview_hist"
 
-mysqldump --defaults-extra-file="$SRCCNF" --no-tablespaces --single-transaction --skip-lock-tables "$LN" $FULL \
+mysqldump --defaults-extra-file="$SRCCNF" --no-tablespaces --single-transaction --skip-lock-tables --hex-blob "$LN" $FULL \
+  | sed -e "s/utf8mb4_uca1400_ai_ci/utf8mb4_unicode_ci/g" \
   | mysql --defaults-extra-file="$DSTCNF" "$DSTDB"
 RC1=$?
 
-PSINCE=$(date -d '10 days ago' '+%Y-%m-%d')
-mysqldump --defaults-extra-file="$SRCCNF" --no-tablespaces --single-transaction --skip-lock-tables \
-  --no-create-info --skip-add-drop-table --replace \
-  --where="price_date >= '$PSINCE'" "$LN" stockOverview_prices \
-  | mysql --defaults-extra-file="$DSTCNF" "$DSTDB"
-RC2=$?
+# Dagskurserne sendes ikke længere: webhotellet har kun den lille historik (stockOverview_hist,
+# bygget af bin/build_hist.php), så QbI og de andre sider beholder pladsen.
+RC2=0
 
 rm -f "$SRCCNF"
-echo "push_to_simply: smaa_tabeller_rc=$RC1 priser(>=$PSINCE)_rc=$RC2"
+echo "push_to_simply: tabeller_rc=$RC1"
 [ $RC1 -eq 0 ] && [ $RC2 -eq 0 ]

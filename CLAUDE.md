@@ -352,3 +352,31 @@ stockOverview/
 ## Java-version
 
 Bygges med `maven.compiler.release=17` (sat i pom.xml). Brug JDK 17 eller 21 LTS. (Oprindeligt skrevet til Java 8 / source 1.6.)
+
+---
+
+## Genoplivet 2026-12-27: mindre univers, lille historik på webhotellet
+
+Screeneren blev lukket 2026-11-13, og dens data fandtes ikke længere. Den kører igen på
+**https://screener.ans-consulting.dk** (stockscreenerlab.com viser den gennem aogj.com/screener),
+men i en mindre udgave, så den ikke tager plads fra QbI på webhotellet:
+
+- **Universet er `doc/univers.txt`:** ca. 8.300 af de største aktier i USA, Europa og Norden efter
+  markedsværdi, kun hovedbørserne, uden præferenceaktier og warrants. Laves af
+  `python3 screener/bin/univers.py` (Yahoos egen screener; kvoterne pr. land står øverst).
+  Kør den igen et par gange om året.
+- **Ingesten:** `INGEST_SYMBOLS_FILE=doc/univers.txt INGEST_YEARS=11` (nye env-variabler i
+  `Ingest.java`): kun listen og 11 års historik ved en ny aktie. Hele universet tog 12 minutter
+  (676/min) og fylder ca. 2,5 GB i `stocks`-basen på HTPC.
+- **Webhotellet får ikke dagskurserne:** `bin/build_hist.php` laver `stockOverview_hist`, én
+  komprimeret serie pr. aktie (daglig de seneste 200 dage, ugentlig til 3 år, månedlig derefter,
+  ca. 26 MB). `push_to_simply.sh` sender kun tabellerne og historikken, og graferne
+  (`hist_series()` i `web/lib/filters.php`) læser historikken, når config har `compact_hist`.
+  Lokalt læses `prices` som før.
+- **MariaDB 11.8 på HTPC** sorterer med `utf8mb4_uca1400_ai_ci`, som MySQL 8.4 hos simply ikke
+  kender; `push_to_simply.sh` oversætter til `utf8mb4_unicode_ci`.
+- **Webdelen deployes fra BOOK6** med `bash screener/bin/deploy_simply.sh` (HTPC har ingen
+  SSH-adgang til simply). Configen på webhotellet laves af HTPC-configen og `deploy/simply.cnf`.
+- **Cron på HTPC:** `0 4 * * * /home/allan/stockOverview/daily_update.sh` (ingest, precompute,
+  historik, push, oprydning).
+- Aktiekompas (`C:\projects\aktiekompas`) læser sektor, branche og beta fra screenerens base.

@@ -49,13 +49,24 @@ public class Ingest {
      *  historik længere tilbage end de 10 år der tidligere blev gemt. Implicerer FORCE. */
     private static final boolean BACKFILL_ALL = "1".equals(System.getenv("INGEST_BACKFILL_ALL"));
 
+    /** INGEST_SYMBOLS_FILE: hvilken symbolliste der hentes (default hele doc/allYahooStocks.txt).
+     *  Screeneren bruger doc/univers.txt (de største aktier, laves af screener/bin/univers.py). */
+    private static final String SYMBOLS_FILE = System.getenv("INGEST_SYMBOLS_FILE") != null
+            ? System.getenv("INGEST_SYMBOLS_FILE") : "doc" + File.separator + "allYahooStocks.txt";
+
+    /** INGEST_YEARS=N: en fuld backfill henter kun de seneste N år (default hele historikken).
+     *  Screenerens længste vindue er 10 år, så 11 år er nok og holder databasen lille. */
+    private static final int YEARS = System.getenv("INGEST_YEARS") != null
+            ? Integer.parseInt(System.getenv("INGEST_YEARS").trim()) : 0;
+
     public static void main(String[] args) throws Exception {
         int limit = -1;
         if (args.length > 0) {
             try { limit = Integer.parseInt(args[0].trim()); }
             catch (NumberFormatException e) { System.out.println("Ugyldig limit '" + args[0] + "', kører alle."); }
         }
-        System.out.println("=== Ingest start (limit=" + (limit > 0 ? limit : "ALLE") + ") ===");
+        System.out.println("=== Ingest start (limit=" + (limit > 0 ? limit : "ALLE") + ", liste=" + SYMBOLS_FILE
+                + ", år=" + (YEARS > 0 ? YEARS : "alle") + ") ===");
 
         // Schema + skip-liste. Default springer vi 'not_found' + symboler hentet OK inden for
         // RESUME_WINDOW_DAYS over — så en afbrudt nat-backfill kan genoptages over flere
@@ -88,7 +99,7 @@ public class Ingest {
 
         // Symboler
         List<String> symbols = new ArrayList<>();
-        try (BufferedReader br = new BufferedReader(new FileReader("doc" + File.separator + "allYahooStocks.txt"))) {
+        try (BufferedReader br = new BufferedReader(new FileReader(SYMBOLS_FILE))) {
             String line;
             while ((line = br.readLine()) != null) {
                 line = line.trim();
@@ -125,6 +136,8 @@ public class Ingest {
                 period1 = last.minusDays(4).atStartOfDay(ZoneOffset.UTC).toEpochSecond();
             } else {
                 fullBackfill.incrementAndGet();
+                if (YEARS > 0) period1 = LocalDate.now(ZoneOffset.UTC).minusYears(YEARS)
+                        .atStartOfDay(ZoneOffset.UTC).toEpochSecond();
             }
 
             YahooClient.DailyHistory hist = YahooClient.getDailyHistory(symbol, period1);
