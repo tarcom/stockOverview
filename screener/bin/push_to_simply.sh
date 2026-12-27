@@ -22,9 +22,9 @@ DSTDB=ans_consulting_dk_db_screener
 [ -f "$DSTCNF" ] || { echo "push_to_simply: mangler $DSTCNF — springer over"; exit 0; }
 
 # Lokal kilde fra PHP-config
-read LH LU LP LN < <(php -r '$c=require "'"$DIR"'/config/config.php";$d=$c["db"];echo $d["host"]." ".$d["user"]." ".$d["pass"]." ".$d["name"];')
+read LH LU LP LN LPORT < <(php -r '$c=require "'"$DIR"'/config/config.php";$d=$c["db"];echo $d["host"]." ".$d["user"]." ".$d["pass"]." ".$d["name"]." ".($d["port"] ?? 3306);')
 SRCCNF=$(mktemp); umask 077
-printf '[client]\nhost=%s\nuser=%s\npassword=%s\n' "$LH" "$LU" "$LP" > "$SRCCNF"
+printf '[client]\nhost=%s\nport=%s\nuser=%s\npassword=%s\n' "$LH" "$LPORT" "$LU" "$LP" > "$SRCCNF"
 
 FULL="stockOverview_screener stockOverview_securities stockOverview_indexes stockOverview_fx stockOverview_ingest_log stockOverview_runs stockOverview_cache stockOverview_hist"
 

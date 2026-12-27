@@ -13,3 +13,7 @@ deploy/config.aogj.php
 
 # simply-sync: DB-creds til push_to_simply.sh (må aldrig committes)
 deploy/*.cnf
+
+# configs til den fulde base og den gamle (laves af skift_til_5tb.sh) — kodeord
+config/config.5tb.php
+config/config.stocks.php

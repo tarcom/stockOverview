@@ -26,7 +26,9 @@ echo "======== START $(date '+%Y-%m-%d %H:%M:%S') ========" >> "$LOG"
 
 # 1) Inkrementel kurs-ingest (INGEST_FORCE=1 = opdatér alle, spring kun not_found over)
 echo "[1/4] Ingest (inkrementel)..." >> "$LOG"
-INGEST_FORCE=1 INGEST_SYMBOLS_FILE=doc/univers.txt INGEST_YEARS=11 \
+# den fulde base på 5TB-disken (mariadb-stockoverview), hvis den er sat op
+[ -f config/5tb.env ] && { set -a; . config/5tb.env; set +a; }
+INGEST_FORCE=1 INGEST_SYMBOLS_FILE=doc/alle.txt \
   mvn -q -Dexec.cleanupDaemonThreads=false compile exec:java >> "$LOG" 2>&1
 echo "[1/4] Ingest exit=$?" >> "$LOG"
 

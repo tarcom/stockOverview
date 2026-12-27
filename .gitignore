@@ -14,3 +14,6 @@ config/db.properties
 # Runtime-logs (daglig cron)
 logs/
 daily_cron.log
+
+# Den fulde base på 5TB-disken (kodeord) — må aldrig committes
+config/5tb.env

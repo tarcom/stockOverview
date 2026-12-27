@@ -380,3 +380,29 @@ men i en mindre udgave, så den ikke tager plads fra QbI på webhotellet:
 - **Cron på HTPC:** `0 4 * * * /home/allan/stockOverview/daily_update.sh` (ingest, precompute,
   historik, push, oprydning).
 - Aktiekompas (`C:\projects\aktiekompas`) læser sektor, branche og beta fra screenerens base.
+
+## Den fulde base på 5TB-disken (2026-12-27)
+
+Allan ville have den fulde screener tilbage: alle symboler og al historik (ca. 25 GB). Linux-partitionen
+har kun ca. 11 GB fri, så den fulde base ligger i **sin egen MariaDB-instans på 5TB-disken**:
+
+- **`mariadb-stockoverview.service`**, port **3307**, kun `127.0.0.1`, datadir `/5TB_DISK/stockoverview-db`,
+  config `/etc/mysql/stockoverview.cnf` (buffer pool 1 GB, `utf8mb4_unicode_ci`). Database `stockoverview`,
+  bruger `screener`; kodeordet står kun i `config/5tb.env` (gitignoreret). AppArmor-reglerne for mappen står
+  i `/etc/apparmor.d/local/mariadbd`. `mariadb-install-db` skal køres som `mysql` (`sudo -u mysql`), ellers
+  nægter AppArmor root at bruge `dac_override`.
+- **Undtagelse fra reglen om ingen databaser på 5TB-disken** (Allans valg): basen kan hentes igen fra Yahoo,
+  og den er en separat instans, så en USB-afbrydelse kun stopper screeneren, ikke `stocks` og podcast-basen.
+  Webhotellet kører videre med det, der sidst blev sendt. Stop `mariadb-stockoverview` før `/5TB_DISK`
+  afmonteres (systemd starter den først, når disken er monteret: `RequiresMountsFor`).
+- **Listen er `doc/alle.txt`:** den gamle `allYahooStocks.txt` (2015) + `univers.txt` (de største i dag), ca.
+  152.000 symboler. Fuld indhentning: `./koer_fuld.sh` (genoptages ved at køre igen). Startet 27/12 kl. 20.35.
+- **Skiftet** sker af sig selv med `skift_til_5tb.sh` (log `logs/skift-5tb.log`), når indhentningen er færdig:
+  PHP-configen peges på den nye base (den gamle gemmes som `screener/config/config.stocks.php`),
+  benchmarks, precompute og historik køres, og kun ved mindst 15.000 primære selskaber med nøgletal sendes
+  det til simply, og natjobbet kl. 4 slås til igen (det står udkommenteret i crontab, indtil skiftet lykkes).
+  `daily_update.sh` bruger `config/5tb.env` og `doc/alle.txt` uden årsgrænse.
+- **Webhotellet:** simplys MySQL-plads er separat (se "Hosting" ovenfor), så dagskurserne kan sendes derop
+  igen som i juni, når den fulde base er på plads; indtil da læser graferne den lille historik.
+- Den gamle lille base (`stockOverview_*` i `stocks`) ligger stadig på Linux-partitionen som reserve
+  (ca. 1,7 GB) og kan droppes, når den fulde base har kørt et par nætter.
