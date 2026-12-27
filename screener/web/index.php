@@ -50,7 +50,7 @@ if ($ready) {
 
   <section class="hero-cta">
     <h1>Stock Screener <b>Lab</b></h1>
-    <p class="hero-lead">Filtrér, sammenlign og analysér ~76.000 aktier fra hele verden — på data, ikke på mavefornemmelse. Kvalitets-score, base-100-grafer og teknisk analyse på millisekunder.</p>
+    <p class="hero-lead">Filtrér, sammenlign og analysér <?= antal_aktier_tekst() ?> aktier fra hele verden — på data, ikke på mavefornemmelse. Kvalitets-score, base-100-grafer og teknisk analyse på millisekunder.</p>
     <a class="cta-big" href="screener.php">🔎 Åbn screeneren →</a>
     <div class="hero-sub">Gratis · ingen login · SMA / RSI / MACD · delbare screens</div>
   </section>

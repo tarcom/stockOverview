@@ -59,7 +59,7 @@ $presets = [
   <div class="load-card">
     <div class="load-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
     <div class="load-title">Henter markedsdata…</div>
-    <div class="load-sub">Gennemsøger ~150.000 aktier</div>
+    <div class="load-sub">Gennemsøger <?= antal_aktier_tekst() ?> aktier</div>
     <div class="load-track"><div id="loadBar" class="load-fill"></div></div>
   </div>
 </div>

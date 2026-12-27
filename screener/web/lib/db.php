@@ -41,6 +41,18 @@ function db(): PDO {
 }
 
 /** Nøgle/værdi-cache (JSON) i DB — fx forudberegnede facetter. Selv-skabende tabel. */
+/** Antallet af aktier i universet (primære noteringer) til teksterne, fx "~7.100" eller "~54.000". */
+function antal_aktier_tekst(): string {
+    try {
+        $n = (int)db()->query("SELECT COUNT(*) FROM " . t('screener') . " WHERE is_primary = 1")->fetchColumn();
+    } catch (Throwable $e) {
+        $n = 0;
+    }
+    if ($n <= 0) return 'tusindvis af';
+    $trin = $n >= 10000 ? 1000 : 100;
+    return '~' . number_format((int)(round($n / $trin) * $trin), 0, ',', '.');
+}
+
 function cache_table(): void {
     static $done = false;
     if ($done) return;

@@ -15,7 +15,7 @@ require __DIR__ . '/lib/filters.php';   // samme kilde som filter-tooltipsene (f
 
 <main class="about">
   <h1>Om &amp; metode</h1>
-  <p class="lead">Stock Screener Lab gennemsøger ~76.000 aktier globalt og hjælper dig med at
+  <p class="lead">Stock Screener Lab gennemsøger <?= antal_aktier_tekst() ?> aktier globalt og hjælper dig med at
   finde dem der matcher dine kriterier — med fokus på at finde <strong>stabile, vedvarende vækst-aktier</strong>.</p>
 
   <h2>Sådan bruger du den</h2>
