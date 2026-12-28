@@ -17,7 +17,7 @@ Et aktie-screener-system i **tre dele**:
 3. **Momentum-screener (gammel, `dk.stockAnalyzer.Main`)** — den oprindelige 2015-kode:
    "Allan's Strategy" (momentum-scoring) + Excel/links-export. Uændret; kører nu på DB-data.
 
-**Daglig drift:** cron kører `daily_update.sh` kl. 04:00 (inkrementel ingest + precompute).
+**Daglig drift:** cron kører `daily_update.sh` kl. 04:00 (inkrementel ingest + precompute). **Står udkommenteret siden 28/12 2026**, se "Den fulde base på 5TB-disken".
 Projektet er skrevet i 2015–2017, moderniseret 2026 (Maven, live Yahoo-data, crumb/cookie,
 MariaDB, PHP-screener). Validér end-to-end ved at køre `Ingest` med en lille limit.
 
@@ -397,12 +397,22 @@ har kun ca. 11 GB fri, så den fulde base ligger i **sin egen MariaDB-instans p�
   afmonteres (systemd starter den først, når disken er monteret: `RequiresMountsFor`).
 - **Listen er `doc/alle.txt`:** den gamle `allYahooStocks.txt` (2015) + `univers.txt` (de største i dag), ca.
   152.000 symboler. Fuld indhentning: `./koer_fuld.sh` (genoptages ved at køre igen). Startet 27/12 kl. 20.35.
-- **Skiftet** sker af sig selv med `skift_til_5tb.sh` (log `logs/skift-5tb.log`), når indhentningen er færdig:
-  PHP-configen peges på den nye base (den gamle gemmes som `screener/config/config.stocks.php`),
-  benchmarks, precompute og historik køres, og kun ved mindst 15.000 primære selskaber med nøgletal sendes
-  det til simply, og natjobbet kl. 4 slås til igen (det står udkommenteret i crontab, indtil skiftet lykkes).
-  `daily_update.sh` bruger `config/5tb.env` og `doc/alle.txt` uden årsgrænse.
+- **Indhentningen er færdig, men den fulde base er IKKE i drift** (28/12 2026). Indhentningen tog 4,5 time
+  (77.391 med data, 74.419 findes ikke længere), og `skift_til_5tb.sh` skiftede kl. 2.37 (47.785 primære
+  selskaber). Datatjekket bagefter viste, at **Yahoos `adj_close` er forkert for mange udenlandske
+  sekundærnoteringer** (Wien, Frankfurt, Stuttgart, München, London IOB): fx stiger `ICK.VI` (ICBC) jævnt fra
+  0,016 til 0,94 på 3,5 år uden et eneste stort dagsspring, så "Skjul mistænkte datafejl" (dagsudsving)
+  fanger det ikke. Det ligner udbytte i en anden valuta trukket fra kursen. 19 af top-20 i "Stabil compounder"
+  og 17 af 20 i "Momentum" var sådan nogle. Siden blev derfor lagt tilbage på den lille base samme nat
+  (`config.php` = `config.stocks.php`), og **natjobbet kl. 4 står udkommenteret igen**, så intet ændres.
+  Den lille base har nogle af de samme fejl (`EK7.VI`, `CNCB.VI` og `ICK.VI` øverst i "Stabil compounder").
+- **Før den fulde base kan tages i brug:** precompute skal markere noteringer, hvor `adj_close/close`
+  ændrer sig urimeligt meget (fx mere end en faktor 3 over perioden), som mistænkte datafejl, eller regne
+  afkast på `close` + splits for dem; tjek bagefter top-20 i alle presets. Skift så med
+  `cp screener/config/config.5tb.php screener/config/config.php`, `precompute.php`, `build_hist.php`,
+  `bin/push_to_simply.sh`, og slå cron kl. 4 til (`daily_update.sh` bruger `config/5tb.env` og `doc/alle.txt`).
+  `skift_til_5tb.sh` tjekker kun antal og en graf, ikke datakvaliteten.
 - **Webhotellet:** simplys MySQL-plads er separat (se "Hosting" ovenfor), så dagskurserne kan sendes derop
   igen som i juni, når den fulde base er på plads; indtil da læser graferne den lille historik.
-- Den gamle lille base (`stockOverview_*` i `stocks`) ligger stadig på Linux-partitionen som reserve
-  (ca. 1,7 GB) og kan droppes, når den fulde base har kørt et par nætter.
+- Den lille base (`stockOverview_*` i `stocks`) på Linux-partitionen er den, siden kører på; drop den
+  først, når den fulde base har kørt et par nætter.
